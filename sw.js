@@ -1,7 +1,7 @@
 // 화면 파일을 폰에 저장해 두고 오프라인에서도 쓸 수 있게 하는 서비스워커 (데이터는 건드리지 않음)
 // 전략: 항상 최신 파일을 먼저 받아오고, 인터넷이 안 될 때만 저장된 파일을 보여줌 (네트워크 우선)
 // 화면을 고쳐서 올린 뒤에는 V 숫자를 올리면 예전 캐시를 바로 정리해요.
-const V = 'gym-v5';
+const V = 'gym-v6';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -25,8 +25,9 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (err) {}
-  const title = data.title || '운동 알림';
-  const body = data.body || '';
+  const n = data.notification || data.data || data;
+  const title = n.title || data.title || '운동 알림';
+  const body = n.body || data.body || '';
   e.waitUntil(self.registration.showNotification(title, {
     body,
     vibrate: [600, 200, 600, 200, 600, 200, 1200],

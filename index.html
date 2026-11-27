@@ -52,9 +52,12 @@ button:disabled{opacity:.5}
 .ex .hint{color:var(--sub);font-size:13px;margin:2px 0 8px}
 .badge{font-size:12px;color:var(--ok);background:var(--okbg);border-radius:6px;padding:2px 6px;margin-left:6px;font-weight:600}
 .set{display:flex;gap:6px;align-items:center;margin:6px 0}
+.set.done{background:var(--okbg);border-radius:10px;padding:3px 6px}
 .set .n{width:18px;text-align:center;color:var(--sub);font-size:13px}
 .set input{width:72px;text-align:center}
 .set .x{color:var(--sub);font-size:14px;white-space:nowrap}
+.setchk{padding:6px 10px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:14px;font-weight:700;border-radius:8px;min-width:36px}
+.setchk.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .ic{padding:6px 9px;background:transparent;color:var(--sub)}
 .small{font-size:13px;color:var(--sub)}
 .eh{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -511,6 +514,22 @@ function fmtSets(sets, unit){
   if (kgs.length === 1) return `${v(kgs[0])}kg × ${sets.map(s => s.reps).join('/')}`;
   return sets.map(s => `${v(s.kg)}×${s.reps}`).join(' · ');
 }
+const SETDONEK = 'gym.setdone';
+function getSetDone(ds, name){
+  const all = lsGet(SETDONEK) || {};
+  return (all[ds] && all[ds][name]) || [];
+}
+function saveSetDone(){
+  const all = lsGet(SETDONEK) || {};
+  const cur = {};
+  S.cards.forEach(c => {
+    const arr = c.sets.map(s => !!s.done);
+    if (arr.some(Boolean)) cur[c.name] = arr;
+  });
+  if (Object.keys(cur).length) all[S.date] = cur; else delete all[S.date];
+  Object.keys(all).sort().slice(0, -7).forEach(k => delete all[k]);
+  lsSet(SETDONEK, all);
+}
 function makeCard(e, group){
   const unit = e.unit || 'kg';
   const lg = S.data.logged[e.name], ls = S.data.last[e.name];
@@ -522,6 +541,8 @@ function makeCard(e, group){
   }
   else if (unit === 'min') sets = [{ kg: 0, reps: e.reps || '' }];
   else sets = Array.from({ length: e.sets || 3 }, () => ({ kg: e.kg === undefined ? '' : e.kg, reps: e.reps || '' }));
+  const doneArr = getSetDone(S.date, e.name);
+  sets.forEach((s, i) => { s.done = !!doneArr[i]; });
   return { name: e.name, group, unit, sets, saved, dirty: false, snap: saved ? clone(sets) : null,
     hint: ls ? `지난번 ${ls.date.slice(5)} · ${fmtSets(ls.sets, unit)}` : '', goal: e.goal || '' };
 }
@@ -541,12 +562,12 @@ function renderCards(){
   }
   $('#list').innerHTML = S.cards.map((c, ci) => {
     const kg = c.unit === 'kg';
-    const rows = c.sets.map((s, si) => `<div class="set">
+    const rows = c.sets.map((s, si) => `<div class="set${s.done ? ' done' : ''}">
       <span class="n">${c.unit === 'min' ? '' : si + 1}</span>
       ${kg ? `<input inputmode="decimal" data-c="${ci}" data-s="${si}" data-f="kg" value="${v(s.kg)}" placeholder="kg"><span class="x">kg ×</span>` : ''}
       <input inputmode="numeric" data-c="${ci}" data-s="${si}" data-f="reps" value="${v(s.reps)}" placeholder="${kg ? '회' : ''}">
       <span class="x">${c.unit === 'min' ? '분' : c.unit === 'sec' ? '초' : '회'}</span>
-      ${c.unit === 'min' ? '' : `<button class="ic" data-act="del" data-c="${ci}" data-s="${si}">✕</button>`}
+      ${c.unit === 'min' ? '' : `<button type="button" class="setchk${s.done ? ' on' : ''}" data-act="chk" data-c="${ci}" data-s="${si}" aria-label="세트 완료">✓</button><button class="ic" data-act="del" data-c="${ci}" data-s="${si}">✕</button>`}
     </div>`).join('');
     return `<div class="card ex"><div class="eh"><h3>${esc(c.name)}${c.saved && !c.dirty ? '<span class="badge">기록됨</span>' : ''}</h3></div>
       <div class="hint">${esc(c.hint || '지난 기록 없음')}</div>${c.goal ? `<div class="hint" style="font-weight:700">목표 ${esc(c.goal)}</div>` : ''}${rows}
@@ -577,8 +598,9 @@ $('#list').addEventListener('click', e => {
   if (act === 'rest'){ startRest(b.dataset.n); return; }
   if (act === 'restsec'){ cycleRest(b.dataset.n); return; }
   const ci = +b.dataset.c, c = S.cards[ci];
-  if (act === 'add'){ const l = c.sets[c.sets.length - 1] || { kg: '', reps: '' }; c.sets.push({ kg: l.kg, reps: l.reps }); c.dirty = true; renderCards(); }
-  if (act === 'del'){ c.sets.splice(+b.dataset.s, 1); c.dirty = true; renderCards(); }
+  if (act === 'chk'){ c.sets[+b.dataset.s].done = !c.sets[+b.dataset.s].done; saveSetDone(); renderCards(); return; }
+  if (act === 'add'){ const l = c.sets[c.sets.length - 1] || { kg: '', reps: '' }; c.sets.push({ kg: l.kg, reps: l.reps, done: false }); c.dirty = true; renderCards(); }
+  if (act === 'del'){ c.sets.splice(+b.dataset.s, 1); saveSetDone(); c.dirty = true; renderCards(); }
   if (act === 'save') saveCard(ci);
   if (act === 'unsave') unsaveCard(ci);
 });
@@ -1188,6 +1210,15 @@ function tickRest(){
     haptic([350, 120, 350, 120, 350]);
     if (!navigator.vibrate) beep();
     toast('휴식 끝 · ' + fin.join(', '));
+    if (SW_REG && 'Notification' in window && Notification.permission === 'granted'){
+      SW_REG.showNotification('휴식 끝 ⏱', {
+        body: fin.join(', ') + ' · 다음 세트 시작하세요',
+        vibrate: [600, 200, 600, 200, 600, 200, 1200],
+        tag: 'rest-timer', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+        data: { url: './' }
+      }).catch(() => {});
+    }
+    if (!Object.keys(REST.end).length && getCfg()) run('cancelRestPush').catch(() => {});
   }
   if (!Object.keys(REST.end).length){ clearInterval(REST.iv); REST.iv = null; keepAwake(false); }
   paintRest();
@@ -1214,7 +1245,10 @@ async function setupPush(reg){
     }
     const messaging = firebase.messaging();
     const token = await messaging.getToken({ vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: reg });
-    if (token) run('saveFcmToken', token).catch(() => {});
+    if (token && lsGet('gym.fcm') !== token){
+      lsSet('gym.fcm', token);
+      run('saveFcmToken', token).catch(() => {});
+    }
   } catch (e) {}
 }
 function ensurePush(){     // 알림 권한은 사용자가 직접 누른 동작(휴식 버튼) 안에서 물어봐야 브라우저가 창을 띄워줘요
@@ -1224,7 +1258,10 @@ function ensurePush(){     // 알림 권한은 사용자가 직접 누른 동작
   setupPush(SW_REG);
 }
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('sw.js').then(reg => { SW_REG = reg; }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    SW_REG = reg;
+    if ('Notification' in window && Notification.permission === 'granted') setupPush(reg);
+  }).catch(() => {});
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded){ reloaded = true; location.reload(); } });
 });
