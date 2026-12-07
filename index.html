@@ -912,8 +912,12 @@ async function autoEst(m){
       if (String(m.food || '').trim() !== f) again = true;
       else if (r.ok){
         if (m.kcal === '' || m.kcal == null){
-          S.foods[foodKey(f)] = { kcal: r.kcal, protein: r.protein };
-          applyEst(m, r.kcal, r.protein, r.cached ? '기억된 값' : 'AI 추정 · 대략값');
+          // 새 AI 추정은 +10%(10kcal 단위 올림) 보수적 여유를 더하고, 기억된 값은 그대로 쓴다(중복 가산 방지)
+          const raw = Number(r.kcal);
+          // 10kcal 단위 올림 + 10% 여유. 부동소수 오차(예: 100*1.1=110.00000000000001)로 한 칸 더 올라가지 않게 0.1 단위로 먼저 반올림
+          const buf = (!r.cached && raw > 0 && isFinite(raw)) ? Math.ceil(Math.round(raw * 11) / 100) * 10 : r.kcal;
+          S.foods[foodKey(f)] = { kcal: buf, protein: r.protein };
+          applyEst(m, buf, r.protein, r.cached ? '기억된 값' : 'AI 추정 (+10% 여유)');
         }
       } else { m._msg = 'ERR:' + r.error; setSt(m); }
     }
