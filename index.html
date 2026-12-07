@@ -206,12 +206,11 @@ textarea{resize:vertical;font:inherit}
       <div id="acts"></div>
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button id="addact">활동 추가</button>
-        <button id="presetwork">평일 내근 09~18</button>
       </div>
       <label class="lb">하루 소모 (자동 계산)</label>
       <div><span id="burn" style="font-size:30px;font-weight:700;color:var(--ac);font-variant-numeric:tabular-nums">—</span> <span class="small">kcal</span></div>
       <div class="small" id="burndetail" style="margin-top:6px"></div>
-      <div class="small" style="margin-top:6px">웨이트·걷기·유산소는 위 기록에서 자동으로 반영돼요. 대략값이에요.</div>
+      <div class="small" style="margin-top:6px">기본 소모는 기초대사량×1.2(수면·출퇴근·내근 포함)로 잡고, 웨이트·걷기·유산소는 위 기록에서 자동으로 더해요. 대략값이에요.</div>
     </div>
   </section>
 
@@ -342,13 +341,13 @@ const S = { init: null, date: '', rid: 0, data: null, cards: [], day: { meals: [
 const CH = {};
 // 활동 종류와 강도(MET). 소모 칼로리는 이 표로 앱이 직접 계산해요 (구글 AI 호출 없음)
 const ACT = [
-  { k: 'desk', n: '내근 근무 (앉아서)', met: 1.3, u: 'h' }, { k: 'stand', n: '서서·이동 많은 일', met: 2.0, u: 'h' },
+  { k: 'desk', n: '내근 근무 (기본 소모에 포함)', met: 1.0, u: 'h' }, { k: 'stand', n: '서서·이동 많은 일', met: 2.0, u: 'h' },
   { k: 'walk_light', n: '가벼운 산책', met: 2.8, u: 'm' }, { k: 'chores', n: '집안일·청소', met: 3.3, u: 'm' },
   { k: 'stairs', n: '계단 오르기', met: 8.0, u: 'm' }, { k: 'hike', n: '등산', met: 6.0, u: 'm' },
   { k: 'run', n: '러닝', met: 9.0, u: 'm' }, { k: 'bike', n: '자전거', met: 6.0, u: 'm' }, { k: 'other', n: '기타 활동', met: 3.0, u: 'm' }];
 const actDef = k => ACT.find(x => x.k === k) || ACT[ACT.length - 1];
 const MET_NAME = { '걷기': 3.5, '유산소': 5.0, '러닝·등산': 7.0 };
-const MET_WEIGHT = 3.5, MET_WALK = 3.5, SEC_PER_SET_MIN = 3;   // 세트 하나당 쉬는 시간 포함 3분(웨이트 시각을 안 적었을 때만)
+const MET_WEIGHT = 2.5, MET_WALK = 3.5, SEC_PER_SET_MIN = 3;   // 세트 하나당 쉬는 시간 포함 3분(웨이트 시각을 안 적었을 때만)
 
 function dowOf(ds){ const p = ds.split('-').map(Number); return new Date(Date.UTC(p[0], p[1]-1, p[2])).getUTCDay(); }
 function localToday(){   // 폰 시계 기준 한국 날짜 (서버 응답을 기다리지 않고 바로 오늘 요일을 알기 위함)
@@ -805,7 +804,7 @@ function renderActs(){
     <input inputmode="decimal" data-i="${i}" data-f="v" value="${v(a.v)}" placeholder="0">
     <select data-i="${i}" data-f="u"><option value="h" ${a.u === 'h' ? 'selected' : ''}>시간</option><option value="m" ${a.u === 'm' ? 'selected' : ''}>분</option></select>
     <button class="ic" data-act="delact" data-i="${i}">✕</button></div>`).join('')
-    : '<div class="small">아직 입력한 활동이 없어요. 활동을 넣으면 하루 소모가 계산돼요.</div>';
+    : '<div class="small">기본 소모만으로 계산돼요. 운동 외에 따로 움직인 게 있으면 활동을 추가해 주세요.</div>';
 }
 $('#acts').addEventListener('input', e => {
   const t = e.target; if (t.dataset.i === undefined) return;
@@ -822,19 +821,16 @@ $('#acts').addEventListener('click', e => {
   S.acts.splice(+b.dataset.i, 1); renderActs(); onDaily();
 });
 $('#addact').onclick = () => { S.acts.push({ k: 'other', v: '', u: 'm' }); renderActs(); };
-$('#presetwork').onclick = () => {
-  if (S.acts.some(a => a.k === 'desk')){ toast('이미 내근 근무가 들어 있어요'); return; }
-  S.acts.push({ k: 'desk', v: 9, u: 'h' }); renderActs(); onDaily();
-};
 
 // ───── 하루 소모 계산 (앱이 직접, 구글 AI 안 씀) ─────
-// 하루 소모 = 기초대사량 + Σ (MET−1) × 체중 × 시간 + (적히지 않은 깨어 있는 시간 × 0.5 × 체중)
+// 하루 소모 = 기초대사량 × 1.2 (수면·출퇴근·내근 같은 일상까지 포함) + Σ (MET−1) × 체중 × 시간
 function calcBurn(){
   const g = S.goals || {}, weight = g.weight || 79, bmr = g.bmr || 1650;
-  const parts = []; let extra = 0, listed = 0;
+  const base = Math.round(bmr * 1.2);
+  const parts = []; let extra = 0;
   const add = (label, met, hours) => {
-    if (!(hours > 0)) return;
-    const k = (met - 1) * weight * hours; extra += k; listed += hours;
+    if (!(hours > 0) || !(met > 1)) return;   // 기본 소모에 이미 들어간 활동(내근)은 더하지 않음
+    const k = (met - 1) * weight * hours; extra += k;
     parts.push(`${label} ${Math.round(hours * 60)}분 ${Math.round(k)}kcal`);
   };
   let wm = weightMin(), note = '';
@@ -850,14 +846,13 @@ function calcBurn(){
   S.acts.forEach(a => {
     const h = a.u === 'h' ? Number(a.v) : Number(a.v) / 60;
     if (!(h > 0)) return;
-    const d = actDef(a.k); add(d.n, d.met, h);
+    const d = actDef(a.k);
     memo.push(`${d.n} ${Number(a.v)}${a.u === 'h' ? '시간' : '분'}`);
+    add(d.n, d.met, h);   // 내근 근무(met 1.0)는 기본 소모(×1.2)에 들어 있어 칼로리는 더하지 않음
   });
-  if (!parts.length) return { total: null, detail: '', memo: '' };
-  const rest = Math.max(0, 17 - listed), restK = 0.5 * weight * rest;
-  const total = Math.round(bmr + extra + restK);
+  const total = Math.round(base + extra);
   return { total, memo: memo.join(', '),
-    detail: `기초대사량 ${bmr} + ${parts.join(' + ')} + 그 외 일상 ${Math.round(rest * 10) / 10}시간 ${Math.round(restK)}kcal (체중 ${weight}kg 기준)` };
+    detail: `기본 ${n0(base)}kcal (기초대사 ${n0(bmr)}×1.2, 일상 포함)` + (parts.length ? ` + ${parts.join(' + ')}` : ' · 운동 없음') + ` (체중 ${weight}kg 기준)` };
 }
 function recalc(){
   const r = calcBurn();
