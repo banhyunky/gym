@@ -1108,20 +1108,70 @@ function renderWeeklyReport(rep){
   const t = rep.thisWeek, l = rep.lastWeek || {};
   const range = $('#wr-range');
   if (range && t.start && t.end) range.textContent = t.start.slice(5) + ' ~ ' + t.end.slice(5);
-  const groups = Object.keys(t.byGroup || {}).map(k => esc(k) + ' ' + t.byGroup[k] + '세트').join(' · ');
+  const diff = (a, b, unit) => {
+    if (a == null || b == null || isNaN(a) || isNaN(b)) return '';
+    const d = a - b;
+    return ' <span style="color:var(--sub);font-size:11px">(' + (d > 0 ? '+' : '') + (Math.round(d * 10) / 10) + (unit || '') + ')</span>';
+  };
+  const tile = (label, value, d) =>
+    '<div style="flex:1;text-align:center;background:var(--bg);border-radius:10px;padding:8px 2px">' +
+    '<div style="font-size:11px;color:var(--sub)">' + label + '</div>' +
+    '<div style="font-size:17px;font-weight:700;color:var(--tx)">' + value + d + '</div></div>';
+  const row = (label, value) =>
+    '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">' +
+    '<span style="color:var(--sub)">' + label + '</span><span style="text-align:right;color:var(--tx)">' + value + '</span></div>';
+
+  // 칼로리 적자/잉여 (3번)
+  let kcalLine = '-';
+  if (t.avgIntake != null && t.avgBurn != null){
+    const bal = Math.round(t.avgIntake - t.avgBurn);
+    const perWeek = (bal * 7 / 7700).toFixed(1);
+    kcalLine = (bal > 0 ? '+' : '') + bal.toLocaleString() + 'kcal/일 · 주당 약 ' + (perWeek > 0 ? '+' : '') + perWeek + 'kg 속도';
+    if (t.burnDays != null && t.burnDays < 3) kcalLine += ' <span style="color:var(--sub);font-size:11px">(소모 기록 ' + t.burnDays + '일 기준)</span>';
+  }
+
+  // 부족한 점 (1번)
+  const lack = [], good = [];
+  if (t.proteinTarget && t.avgProtein != null){
+    const short = Math.round(t.proteinTarget - t.avgProtein);
+    if (short > 5) lack.push('단백질이 하루 평균 ' + short + 'g 부족해요');
+    else good.push('단백질을 잘 챙겼어요');
+  }
+  if (!t.lowerDays) lack.push('하체 운동을 안 했어요');
+  else good.push('하체 ' + t.lowerDays + '회 했어요');
+  if ((t.workoutDays || 0) < 3) lack.push('운동 횟수가 ' + (t.workoutDays || 0) + '회로 적어요');
+  if ((t.alcoholDays || 0) >= 2) lack.push('술자리가 ' + t.alcoholDays + '회로 잦아요');
+
+  // 다음 주 목표 (5번): 부족한 것 중 최대 2개
+  const goals = [];
+  if (t.proteinTarget && t.avgProtein != null && t.proteinTarget - t.avgProtein > 5)
+    goals.push('단백질 ' + Math.round(t.proteinTarget) + 'g 달성 4일 이상');
+  if (!t.lowerDays) goals.push('하체 1회 하기');
+  if ((t.workoutDays || 0) < 4) goals.push('운동 4회 하기');
+  if ((t.alcoholDays || 0) >= 2) goals.push('술자리 1회 이하로 줄이기');
+  if (!goals.length) goals.push('이번 주 페이스 유지하기');
+
   const ch = (rep.inbody && rep.inbody.change) || {};
-  const lines = [
-    '<b>이번 주</b> 운동 ' + (t.workoutDays || 0) + '회 · 총 ' + (t.totalSets || 0) + '세트 · 하체 ' + (t.lowerDays || 0) + '회',
-    groups ? groups : '',
-    '평균 단백질 ' + wrNum(t.avgProtein, 'g', 1) + (t.proteinTarget ? ' (목표 ' + wrNum(t.proteinTarget, 'g') + ', 달성 ' + (t.proteinGoalDays || 0) + '일)' : ''),
-    '평균 섭취 ' + wrNum(t.avgIntake, 'kcal') + ' · 평균 소모 ' + wrNum(t.avgBurn, 'kcal') + ' · 술자리 추정 ' + (t.alcoholDays || 0) + '회',
-    '<b>지난주</b> 운동 ' + (l.workoutDays || 0) + '회 · 총 ' + (l.totalSets || 0) + '세트 · 하체 ' + (l.lowerDays || 0) + '회 · 평균 단백질 ' + wrNum(l.avgProtein, 'g', 1) + ' (달성 ' + (l.proteinGoalDays || 0) + '일)',
-    '지난주 평균 섭취 ' + wrNum(l.avgIntake, 'kcal') + ' · 평균 소모 ' + wrNum(l.avgBurn, 'kcal') + ' · 술자리 추정 ' + (l.alcoholDays || 0) + '회',
-    '<b>인바디 변화</b> 체중 ' + wrDelta(ch.weight, 'kg') + ' · 골격근 ' + wrDelta(ch.smm, 'kg') + ' · 체지방률 ' + wrDelta(ch.fat, '%')
-  ].filter(Boolean);
-  el.innerHTML = lines.join('<br>');
-  el.style.lineHeight = '1.7';
-  el.style.color = 'inherit';
+  const groups = Object.keys(t.byGroup || {}).map(k => esc(k) + ' ' + t.byGroup[k]).join(' · ');
+
+  el.innerHTML =
+    '<div style="display:flex;gap:6px;margin-bottom:6px">' +
+      tile('운동', (t.workoutDays || 0) + '회', diff(t.workoutDays, l.workoutDays)) +
+      tile('총 세트', t.totalSets || 0, diff(t.totalSets, l.totalSets)) +
+      tile('하체', (t.lowerDays || 0) + '회', diff(t.lowerDays, l.lowerDays)) +
+    '</div>' +
+    (groups ? row('부위별 세트', groups) : '') +
+    row('단백질', wrNum(t.avgProtein, 'g') + (t.proteinTarget ? ' / 목표 ' + wrNum(t.proteinTarget, 'g') : '') +
+        ' · 달성 ' + (t.proteinGoalDays || 0) + '일' + diff(t.avgProtein, l.avgProtein, 'g')) +
+    row('섭취 · 소모', wrNum(t.avgIntake) + ' · ' + wrNum(t.avgBurn) + 'kcal') +
+    row('칼로리 균형', kcalLine) +
+    row('술자리 추정', (t.alcoholDays || 0) + '회' + diff(t.alcoholDays, l.alcoholDays)) +
+    row('인바디 변화', '체중 ' + wrDelta(ch.weight, 'kg') + ' · 골격근 ' + wrDelta(ch.smm, 'kg') + ' · 체지방률 ' + wrDelta(ch.fat, '%')) +
+    (lack.length ? '<div style="margin-top:8px;background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px;line-height:1.6">⚠️ ' + lack.join('<br>⚠️ ') + '</div>' : '') +
+    (good.length && !lack.length ? '<div style="margin-top:8px;background:#dcfce7;color:#166534;border-radius:10px;padding:8px 10px">✅ ' + good.join(' · ') + '</div>' : '') +
+    '<div style="margin-top:6px;background:var(--acbg);border-radius:10px;padding:8px 10px;line-height:1.6;color:var(--tx)">🎯 <b>다음 주 목표</b><br>' +
+      goals.slice(0, 2).map(g => '· ' + g).join('<br>') + '</div>';
+  el.style.lineHeight = '1.5';
 }
 
 function drawInbody(){
