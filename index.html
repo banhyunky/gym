@@ -243,6 +243,10 @@ textarea{resize:vertical;font:inherit}
   </section>
 
   <section id="v-chart" class="view">
+    <div class="card">
+      <div class="ct"><b>주간 리포트</b><span class="small" id="wr-range"></span></div>
+      <div id="weekly-report" class="small">불러오는 중…</div>
+    </div>
     <div class="seg" id="ibseg">
       <button data-v="1" class="on">공식 기준만</button>
       <button data-v="0">전체</button>
@@ -1077,6 +1081,47 @@ async function loadCharts(){
   $('#exsel').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
   $('#exsel').value = names.includes(cur) ? cur : (names.includes('사이드 레터럴 레이즈') ? '사이드 레터럴 레이즈' : names[0]);
   drawEx(); drawWeek(); drawDaily();
+  loadWeeklyReport();
+}
+
+async function loadWeeklyReport(){
+  const el = $('#weekly-report');
+  try {
+    const rep = await run('getWeeklyReport');
+    renderWeeklyReport(rep);
+  } catch (err){
+    if (el) el.textContent = '주간 리포트를 불러오지 못했어요.';
+  }
+}
+function wrNum(v, unit, digits){
+  if (v == null || isNaN(v)) return '-';
+  const n = digits == null ? Math.round(v) : Number(v).toFixed(digits);
+  return n + (unit || '');
+}
+function wrDelta(v, unit){
+  if (v == null || isNaN(v)) return '-';
+  return (v > 0 ? '+' : '') + Number(v).toFixed(1) + (unit || '');
+}
+function renderWeeklyReport(rep){
+  const el = $('#weekly-report');
+  if (!el || !rep || !rep.thisWeek){ if (el) el.textContent = '주간 리포트를 불러오지 못했어요.'; return; }
+  const t = rep.thisWeek, l = rep.lastWeek || {};
+  const range = $('#wr-range');
+  if (range && t.start && t.end) range.textContent = t.start.slice(5) + ' ~ ' + t.end.slice(5);
+  const groups = Object.keys(t.byGroup || {}).map(k => esc(k) + ' ' + t.byGroup[k] + '세트').join(' · ');
+  const ch = (rep.inbody && rep.inbody.change) || {};
+  const lines = [
+    '<b>이번 주</b> 운동 ' + (t.workoutDays || 0) + '회 · 총 ' + (t.totalSets || 0) + '세트 · 하체 ' + (t.lowerDays || 0) + '회',
+    groups ? groups : '',
+    '평균 단백질 ' + wrNum(t.avgProtein, 'g', 1) + (t.proteinTarget ? ' (목표 ' + wrNum(t.proteinTarget, 'g') + ', 달성 ' + (t.proteinGoalDays || 0) + '일)' : ''),
+    '평균 섭취 ' + wrNum(t.avgIntake, 'kcal') + ' · 평균 소모 ' + wrNum(t.avgBurn, 'kcal') + ' · 술자리 추정 ' + (t.alcoholDays || 0) + '회',
+    '<b>지난주</b> 운동 ' + (l.workoutDays || 0) + '회 · 총 ' + (l.totalSets || 0) + '세트 · 하체 ' + (l.lowerDays || 0) + '회 · 평균 단백질 ' + wrNum(l.avgProtein, 'g', 1) + ' (달성 ' + (l.proteinGoalDays || 0) + '일)',
+    '지난주 평균 섭취 ' + wrNum(l.avgIntake, 'kcal') + ' · 평균 소모 ' + wrNum(l.avgBurn, 'kcal') + ' · 술자리 추정 ' + (l.alcoholDays || 0) + '회',
+    '<b>인바디 변화</b> 체중 ' + wrDelta(ch.weight, 'kg') + ' · 골격근 ' + wrDelta(ch.smm, 'kg') + ' · 체지방률 ' + wrDelta(ch.fat, '%')
+  ].filter(Boolean);
+  el.innerHTML = lines.join('<br>');
+  el.style.lineHeight = '1.7';
+  el.style.color = 'inherit';
 }
 
 function drawInbody(){
