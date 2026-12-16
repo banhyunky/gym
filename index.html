@@ -118,23 +118,28 @@ textarea{resize:vertical;font:inherit}
 .tmr.run{background:var(--okbg);color:var(--ok)}
 .tmrc{background:var(--inp);color:var(--sub);white-space:nowrap;padding-left:10px;padding-right:10px}
 #restbar{position:fixed;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:15;
-  max-width:540px;margin:0 auto;background:var(--card);border:2px solid var(--ac);border-radius:16px;
-  padding:10px 14px 12px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:none}
-#restbar.on{display:block}
-#restbar .rb-top{display:flex;align-items:center;gap:10px}
-#restbar .rb-name{flex:1;min-width:0;font-size:15px;font-weight:700;color:var(--sub);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#restbar .rb-time{font-size:44px;line-height:1;font-weight:800;color:var(--ac);font-variant-numeric:tabular-nums}
-#restbar .rb-btns{display:flex;gap:6px;flex:none}
-#restbar .rb-btns button{padding:10px 12px;font-size:15px}
-#restbar .rb-bar{height:10px;border-radius:6px;background:var(--inp);overflow:hidden;margin-top:10px}
-#restbar .rb-bar i{display:block;height:100%;background:var(--ac);border-radius:6px;transition:width .25s linear}
-#restbar.done{border-color:var(--ok);background:var(--okbg);animation:rbblink .45s ease-in-out 5}
-#restbar.done .rb-time{color:var(--ok)}
-#restbar.done .rb-name{color:var(--ok)}
-#restbar.done .rb-bar i{background:var(--ok)}
-@keyframes rbblink{50%{filter:brightness(1.35)}}
-body.tbar-on .toast{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+  max-width:540px;margin:0 auto;background:linear-gradient(135deg,#0a2e4f,#0d4066);color:#fff;
+  border-radius:28px;padding:12px 16px;box-shadow:0 10px 28px rgba(4,30,55,.45);display:none}
+#restbar.on{display:flex;align-items:center;gap:14px}
+#restbar .rb-ring{position:relative;width:62px;height:62px;flex:none;border:0;background:transparent;padding:0;cursor:pointer}
+#restbar .rb-ring svg{width:62px;height:62px;transform:rotate(-90deg)}
+#restbar .rb-ring .track{fill:none;stroke:rgba(255,255,255,.22);stroke-width:5}
+#restbar .rb-ring .prog{fill:none;stroke:#8fd0ff;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+#restbar .rb-pp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:20px;font-weight:800;color:#fff;letter-spacing:2px}
+#restbar .rb-mid{flex:1;min-width:0}
+#restbar .rb-name{font-size:13px;font-weight:600;color:#a9d4f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#restbar .rb-time{font-size:38px;line-height:1.05;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+#restbar .rb-btns{display:flex;gap:8px;align-items:center;flex:none}
+#restbar .rb-circ{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;
+  font-size:15px;font-weight:700;padding:0}
+#restbar .rb-skip{height:52px;border-radius:26px;background:#a8d8f8;color:#0a2e4f;
+  font-size:15px;font-weight:800;padding:0 18px}
+#restbar.done{background:linear-gradient(135deg,#14532d,#15803d);animation:rbblink .45s ease-in-out 5}
+#restbar.done .rb-name{color:#bbf7d0}
+#restbar.done .rb-ring .prog{stroke:#86efac}
+@keyframes rbblink{50%{filter:brightness(1.4)}}
+body.tbar-on .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 #hapl{position:fixed;left:-100px;top:-100px;opacity:0;pointer-events:none}
 #setup{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 14px 24px}
 #setup h2{margin:0 0 6px;font-size:20px}
@@ -292,16 +297,19 @@ body.tbar-on .toast{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 </main>
 <div class="toast" id="toast"></div>
 <div id="restbar" role="timer" aria-label="휴식 타이머">
-  <div class="rb-top">
-    <div class="rb-name" id="rb-name"></div>
-    <div class="rb-time" id="rb-time">0:00</div>
-    <div class="rb-btns">
-      <button id="rb-minus" aria-label="10초 줄이기">−10초</button>
-      <button id="rb-plus" aria-label="10초 늘리기">+10초</button>
-      <button id="rb-cancel" aria-label="타이머 취소">✕</button>
-    </div>
+  <button class="rb-ring" id="rb-toggle" aria-label="일시정지 또는 재개">
+    <svg viewBox="0 0 62 62"><circle class="track" cx="31" cy="31" r="26"></circle><circle class="prog" id="rb-prog" cx="31" cy="31" r="26" stroke-dasharray="163.4" stroke-dashoffset="0"></circle></svg>
+    <span class="rb-pp" id="rb-pp">❚❚</span>
+  </button>
+  <div class="rb-mid">
+    <div class="rb-name" id="rb-name">휴식</div>
+    <div class="rb-time" id="rb-time">00:00</div>
   </div>
-  <div class="rb-bar"><i id="rb-fill" style="width:100%"></i></div>
+  <div class="rb-btns">
+    <button class="rb-circ" id="rb-minus" aria-label="15초 줄이기">−15</button>
+    <button class="rb-circ" id="rb-plus" aria-label="15초 늘리기">+15</button>
+    <button class="rb-skip" id="rb-skip">건너뛰기</button>
+  </div>
 </div>
 <label id="hapl" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <nav>
@@ -1254,7 +1262,7 @@ function drawWeek(){
 
 // ───── 휴식 타이머 · 햅틱 ─────
 const RESTK = 'gym.rest';
-const REST = { sec: Number(lsGet(RESTK)) || 90, end: {}, total: {}, started: {}, barName: null, doneUntil: 0, doneName: '', iv: null, wl: null, actx: null };
+const REST = { sec: Number(lsGet(RESTK)) || 90, end: {}, total: {}, started: {}, barName: null, paused: {}, doneUntil: 0, doneName: '', iv: null, wl: null, actx: null };
 // 종목별 휴식 시간: 직접 바꾼 값 > 종목 기본값 > 상단 드롭다운 값 순서로 써요
 const RESTPERK = 'gym.restPer';
 REST.per = (lsGet(RESTPERK) && typeof lsGet(RESTPERK) === 'object') ? lsGet(RESTPERK) : {};
@@ -1286,6 +1294,7 @@ function haptic(p){
 document.addEventListener('click', e => { if (e.target.closest('button, .chip')) haptic(12); }, true);   // 버튼이 눌렸다는 걸 손끝으로 알려줌
 const fmtT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function restLabel(name){
+  if (REST.paused[name]) return '⏸ ' + fmtT(Math.ceil(REST.paused[name] / 1000));
   const e = REST.end[name];
   return e ? '⏱ ' + fmtT(Math.max(0, Math.ceil((e - Date.now()) / 1000))) : '⏱ ' + restSec(name) + '초';
 }
@@ -1296,15 +1305,17 @@ function paintRest(){
   });
   paintRestBar();
 }
-function paintRestBar(){      // 하단 고정 타이머 바 (표시 전용, 타이머 로직은 기존 그대로)
+const fmtT2 = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+function paintRestBar(){      // 하단 고정 타이머 바 (참고 디자인: 다크 네이비 + 원형 진행 링)
   const bar = $('#restbar'); if (!bar) return;
   const names = Object.keys(REST.end);
   if (!names.length){
     if (Date.now() < REST.doneUntil){      // 종료 직후 잠깐 강조 표시
       bar.className = 'on done';
       $('#rb-name').textContent = '휴식 끝 · ' + REST.doneName;
-      $('#rb-time').textContent = '0:00';
-      $('#rb-fill').style.width = '0%';
+      $('#rb-time').textContent = '00:00';
+      $('#rb-prog').style.strokeDashoffset = '163.4';
+      $('#rb-pp').textContent = '✓';
       document.body.classList.add('tbar-on');
       return;
     }
@@ -1314,35 +1325,60 @@ function paintRestBar(){      // 하단 고정 타이머 바 (표시 전용, 타
   }
   if (!REST.barName || !REST.end[REST.barName])      // 가장 최근 시작한 타이머 표시, 끝나면 다음 것으로 전환
     REST.barName = names.reduce((a, b) => (REST.started[b] || 0) > (REST.started[a] || 0) ? b : a);
-  const name = REST.barName, remain = Math.max(0, (REST.end[name] - Date.now()) / 1000);
+  const name = REST.barName, paused = !!REST.paused[name];
+  const remain = paused ? REST.paused[name] / 1000 : Math.max(0, (REST.end[name] - Date.now()) / 1000);
   bar.className = 'on';
-  $('#rb-name').textContent = '⏱ ' + name + (names.length > 1 ? ' (+' + (names.length - 1) + ')' : '');
-  $('#rb-time').textContent = fmtT(Math.ceil(remain));
+  $('#rb-name').textContent = '휴식 · ' + name + (names.length > 1 ? ' (+' + (names.length - 1) + ')' : '') + (paused ? ' · 일시정지' : '');
+  $('#rb-time').textContent = fmtT2(Math.ceil(remain));
   const total = REST.total[name] || remain || 1;
-  $('#rb-fill').style.width = Math.min(100, Math.max(0, remain / total * 100)) + '%';
+  const ratio = Math.min(1, Math.max(0, remain / total));
+  $('#rb-prog').style.strokeDashoffset = String(163.4 * (1 - ratio));
+  $('#rb-pp').textContent = paused ? '▶' : '❚❚';
   document.body.classList.add('tbar-on');
 }
-function adjustRest(delta){      // 바에 표시 중인 타이머 ±10초
-  const name = REST.barName;
-  if (!name || !REST.end[name]) return;
-  REST.end[name] = Math.max(Date.now() + 1000, REST.end[name] + delta * 1000);
-  REST.total[name] = Math.max(1, (REST.total[name] || 0) + delta);
-  paintRest();
+function reschedulePush(){      // FCM 예약은 1건만 가능해서, 가장 먼저 끝나는 타이머 기준으로 다시 예약해요
+  if (!getCfg()) return;
+  const running = Object.keys(REST.end).filter(n => !REST.paused[n]);
+  if (!running.length){ run('cancelRestPush').catch(() => {}); return; }
+  const next = running.reduce((a, b) => REST.end[b] < REST.end[a] ? b : a);
+  const sec = Math.max(1, Math.round((REST.end[next] - Date.now()) / 1000));
+  run('scheduleRestPush', sec, '휴식 끝 ⏱', next + ' · 다음 세트 시작하세요').catch(() => {});
 }
-function cancelRest(){      // 바에 표시 중인 타이머 취소
+function toggleRest(){      // 링 버튼: 일시정지 ↔ 재개 (종료 시각 재계산 방식)
   const name = REST.barName;
   if (!name || !REST.end[name]) return;
-  delete REST.end[name]; delete REST.total[name]; delete REST.started[name];
-  REST.barName = null;
-  if (!Object.keys(REST.end).length){
-    clearInterval(REST.iv); REST.iv = null; keepAwake(false);
-    if (getCfg()) run('cancelRestPush').catch(() => {});
+  if (REST.paused[name]){
+    REST.end[name] = Date.now() + REST.paused[name];
+    delete REST.paused[name];
+    keepAwake(true);
+  } else {
+    REST.paused[name] = Math.max(0, REST.end[name] - Date.now());
   }
+  reschedulePush();
   paintRest();
 }
-$('#rb-minus').onclick = () => adjustRest(-10);
-$('#rb-plus').onclick = () => adjustRest(10);
-$('#rb-cancel').onclick = cancelRest;
+function adjustRest(delta){      // 바에 표시 중인 타이머 ±15초
+  const name = REST.barName;
+  if (!name || !REST.end[name]) return;
+  if (REST.paused[name]) REST.paused[name] = Math.max(1000, REST.paused[name] + delta * 1000);
+  else REST.end[name] = Math.max(Date.now() + 1000, REST.end[name] + delta * 1000);
+  REST.total[name] = Math.max(1, (REST.total[name] || 0) + delta);
+  reschedulePush();
+  paintRest();
+}
+function cancelRest(){      // 건너뛰기: 바에 표시 중인 타이머 종료
+  const name = REST.barName;
+  if (!name || !REST.end[name]) return;
+  delete REST.end[name]; delete REST.total[name]; delete REST.started[name]; delete REST.paused[name];
+  REST.barName = null;
+  if (!Object.keys(REST.end).length){ clearInterval(REST.iv); REST.iv = null; keepAwake(false); }
+  reschedulePush();
+  paintRest();
+}
+$('#rb-toggle').onclick = toggleRest;
+$('#rb-minus').onclick = () => adjustRest(-15);
+$('#rb-plus').onclick = () => adjustRest(15);
+$('#rb-skip').onclick = cancelRest;
 function unlockAudio(){
   try { if (!REST.actx) REST.actx = new (window.AudioContext || window.webkitAudioContext)(); if (REST.actx.state === 'suspended') REST.actx.resume(); } catch (e) {}
 }
@@ -1370,7 +1406,7 @@ function startRest(name){
   ensurePush();
   const sec = restSec(name);
   REST.end[name] = Date.now() + sec * 1000;     // 남은 시간은 '끝나는 시각'으로 계산해서 화면이 멈췄다 켜져도 정확해요
-  REST.total[name] = sec; REST.started[name] = Date.now(); REST.barName = name; REST.doneUntil = 0;
+  REST.total[name] = sec; REST.started[name] = Date.now(); REST.barName = name; REST.doneUntil = 0; delete REST.paused[name];
   paintRest();
   if (!REST.iv) REST.iv = setInterval(tickRest, 250);
   keepAwake(true);
@@ -1378,7 +1414,7 @@ function startRest(name){
 }
 function tickRest(){
   const now = Date.now(), fin = [];
-  Object.keys(REST.end).forEach(n => { if (REST.end[n] <= now){ delete REST.end[n]; delete REST.total[n]; delete REST.started[n]; fin.push(n); } });
+  Object.keys(REST.end).forEach(n => { if (!REST.paused[n] && REST.end[n] <= now){ delete REST.end[n]; delete REST.total[n]; delete REST.started[n]; delete REST.paused[n]; fin.push(n); } });
   if (fin.length){
     haptic([350, 120, 350, 120, 350]);
     if (!navigator.vibrate) beep();
@@ -1395,6 +1431,7 @@ function tickRest(){
     if (!Object.keys(REST.end).length){ REST.doneName = fin.join(', '); REST.doneUntil = now + 2500; setTimeout(paintRest, 2600); }
   }
   if (!Object.keys(REST.end).length){ clearInterval(REST.iv); REST.iv = null; keepAwake(false); }
+  else if (!Object.keys(REST.end).some(n => !REST.paused[n])) keepAwake(false);
   paintRest();
 }
 document.addEventListener('visibilitychange', () => {
